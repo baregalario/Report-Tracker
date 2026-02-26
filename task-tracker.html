@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regulatory Submission Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface2: #f0efe9;
+  --border: #dddbd3;
+  --accent: #1a1a2e;
+  --yellow: #f5c800;
+  --red: #d93025;
+  --green: #1a7f4e;
+  --orange: #d4620a;
+  --purple: #6b2fa0;
+  --text: #1a1a1a;
+  --text-dim: #6b6b6b;
+  --text-faint: #b0aea6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'IBM Plex Mono', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* Topbar */
+.topbar {
+  background: var(--accent); color: white;
+  padding: 0 32px; display: flex; align-items: center;
+  justify-content: space-between; height: 56px;
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* Deadline banner */
+.banner {
+  background: var(--yellow); color: var(--accent);
+  padding: 10px 32px; font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.06em; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.pulse { width: 8px; height: 8px; background: var(--red); border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; flex-shrink: 0; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1;} 50%{transform:scale(1.5);opacity:0.6;} }
+
+/* Main layout */
+.main { display: flex; min-height: calc(100vh - 56px); }
+
+/* Sidebar */
+.sidebar {
+  width: 220px; background: var(--accent); padding: 24px 0;
+  flex-shrink: 0; position: sticky; top: 56px;
+  height: calc(100vh - 56px); overflow-y: auto;
+}
+.sidebar-section { padding: 0 16px; margin-bottom: 24px; }
+.sidebar-label { font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.4); margin-bottom: 8px; padding: 0 4px; }
+.agency-nav-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  color: rgba(255,255,255,0.7); font-size: 0.75rem; font-weight: 500;
+  transition: all 0.15s; margin-bottom: 2px;
+}
+.agency-nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+.nav-badge { font-size: 0.62rem; background: rgba(255,255,255,0.15); color: white; padding: 1px 6px; border-radius: 10px; min-width: 20px; text-align: center; }
+.nav-overdue { background: var(--red) !important; }
+.btn-add-agency-sidebar {
+  width: 100%; background: rgba(255,255,255,0.08); border: 1px dashed rgba(255,255,255,0.25);
+  color: rgba(255,255,255,0.6); font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem;
+  padding: 8px 10px; border-radius: 6px; cursor: pointer; text-align: left;
+  transition: all 0.15s; margin-top: 4px;
+}
+.btn-add-agency-sidebar:hover { background: rgba(255,255,255,0.14); color: white; }
+
+/* Content */
+.content { flex: 1; padding: 32px; overflow-y: auto; }
+
+/* Summary cards */
+.summary-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 32px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 20px 16px; position: relative; overflow: hidden; }
+.card::before { content:''; position:absolute; top:0;left:0;right:0; height:3px; }
+.card.overdue::before{background:var(--red);} .card.pending::before{background:var(--orange);}
+.card.submitted::before{background:var(--green);} .card.total::before{background:var(--accent);}
+.card-num { font-family:'Syne',sans-serif; font-size:2.2rem; font-weight:800; line-height:1; margin-bottom:4px; }
+.card.overdue .card-num{color:var(--red);} .card.pending .card-num{color:var(--orange);}
+.card.submitted .card-num{color:var(--green);} .card.total .card-num{color:var(--accent);}
+.card-label { font-size:0.65rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); }
+
+/* Controls */
+.controls-bar { display:flex; gap:10px; margin-bottom:24px; align-items:center; flex-wrap:wrap; }
+.controls-bar input, .controls-bar select {
+  background:white; border:1px solid var(--border); color:var(--text);
+  font-family:'IBM Plex Mono',monospace; font-size:0.75rem; padding:7px 12px;
+  border-radius:6px; outline:none; transition:border-color 0.15s;
+}
+.controls-bar input { flex:1; min-width:180px; }
+.controls-bar input:focus, .controls-bar select:focus { border-color:var(--accent); }
+
+/* Agency block */
+.agency-block { background:var(--surface); border:1px solid var(--border); border-radius:12px; margin-bottom:24px; overflow:hidden; }
+.agency-block-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 24px; border-bottom:1px solid var(--border);
+  background:var(--surface2); cursor:pointer; user-select:none;
+}
+.agency-block-header:hover { background:#e8e7e0; }
+.agency-title-row { display:flex; align-items:center; gap:12px; }
+.agency-chip { background:var(--accent); color:white; font-family:'Syne',sans-serif; font-size:0.75rem; font-weight:700; letter-spacing:0.08em; padding:4px 12px; border-radius:5px; }
+.agency-fullname { font-size:0.82rem; color:var(--text-dim); }
+.agency-header-right { display:flex; align-items:center; gap:16px; }
+.mini-pills { display:flex; gap:6px; flex-wrap:wrap; }
+.mini-pill { font-size:0.65rem; padding:2px 9px; border-radius:10px; font-weight:500; }
+.pill-overdue{background:#fde8e8;color:var(--red);} .pill-pending{background:#fef0e0;color:var(--orange);}
+.pill-submitted{background:#e2f4ec;color:var(--green);} .pill-draft{background:#ede8f5;color:var(--purple);}
+.toggle-btn { background:none; border:none; cursor:pointer; color:var(--text-dim); font-size:1rem; padding:4px; transition:transform 0.2s; }
+.agency-block.collapsed .toggle-btn { transform:rotate(-90deg); }
+.agency-block.collapsed .agency-table-wrap { display:none; }
+.agency-table-wrap { overflow-x:auto; }
+
+/* Table */
+table { width:100%; border-collapse:collapse; }
+thead th { padding:9px 20px; font-size:0.62rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-dim); text-align:left; background:var(--bg); border-bottom:1px solid var(--border); white-space:nowrap; }
+tbody tr { border-bottom:1px solid var(--border); transition:background 0.12s; }
+tbody tr:last-child { border-bottom:none; }
+tbody tr:hover { background:#fafaf7; }
+td { padding:13px 20px; font-size:0.78rem; vertical-align:middle; }
+.report-name-cell strong { display:block; font-weight:500; color:var(--text); margin-bottom:2px; }
+.deadline-cell { white-space:nowrap; }
+.deadline-date { font-weight:500; }
+.deadline-date.overdue{color:var(--red);} .deadline-date.soon{color:var(--orange);}
+.deadline-days { font-size:0.67rem; margin-top:2px; }
+.deadline-days.overdue{color:var(--red);} .deadline-days.soon{color:var(--orange);}
+.deadline-days.ok{color:var(--green);} .deadline-days.submitted{color:var(--text-faint);}
+
+/* Status badge */
+.status-btn {
+  display:inline-flex; align-items:center; gap:5px; padding:4px 12px;
+  border-radius:20px; font-size:0.68rem; font-weight:500; cursor:pointer;
+  border:none; font-family:'IBM Plex Mono',monospace; white-space:nowrap; transition:all 0.15s;
+}
+.status-btn:hover { opacity:0.75; transform:scale(0.97); }
+.s-Pending{background:#fef0e0;color:var(--orange);}
+.s-Submitted{background:#e2f4ec;color:var(--green);}
+.s-Overdue{background:#fde8e8;color:var(--red);}
+.s-Draft{background:#ede8f5;color:var(--purple);}
+
+/* Action buttons */
+.act-btn { background:none; border:1px solid var(--border); color:var(--text-dim); width:28px; height:28px; border-radius:5px; cursor:pointer; font-size:0.82rem; display:inline-flex; align-items:center; justify-content:center; transition:all 0.15s; }
+.act-btn:hover { border-color:var(--accent); color:var(--accent); }
+.act-btn.del:hover { border-color:var(--red); color:var(--red); }
+
+/* Add row */
+.add-row td { padding:10px 20px; background:#fbfaf6; }
+.add-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.add-form input, .add-form select {
+  background:white; border:1px solid var(--border); color:var(--text);
+  font-family:'IBM Plex Mono',monospace; font-size:0.72rem; padding:6px 10px;
+  border-radius:5px; outline:none; transition:border-color 0.15s;
+}
+.add-form input:focus, .add-form select:focus { border-color:var(--accent); }
+.add-form .f-name { flex:2; min-width:180px; }
+.add-form .f-abbrev { width:130px; }
+.add-form .f-freq { width:115px; }
+.add-form .f-date { width:150px; }
+
+/* Buttons */
+.btn { font-family:'IBM Plex Mono',monospace; font-size:0.72rem; font-weight:600; padding:6px 16px; border-radius:5px; cursor:pointer; border:none; transition:all 0.15s; }
+.btn-primary { background:var(--accent); color:white; }
+.btn-primary:hover { background:#2d2d4e; }
+.btn-ghost { background:transparent; color:var(--text-dim); border:1px solid var(--border); }
+.btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+
+/* Modals */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:100; align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal { background:white; border-radius:14px; padding:32px; width:460px; max-width:96vw; box-shadow:0 20px 60px rgba(0,0,0,0.2); animation:popIn 0.22s ease; }
+@keyframes popIn { from{opacity:0;transform:scale(0.95) translateY(8px);}to{opacity:1;transform:scale(1) translateY(0);} }
+.modal h2 { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:800; margin-bottom:20px; color:var(--accent); letter-spacing:-0.01em; }
+.form-group { margin-bottom:14px; }
+.form-group label { display:block; font-size:0.65rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); margin-bottom:5px; }
+.form-group input, .form-group select, .form-group textarea { width:100%; border:1px solid var(--border); color:var(--text); font-family:'IBM Plex Mono',monospace; font-size:0.8rem; padding:9px 12px; border-radius:6px; outline:none; transition:border-color 0.15s; background:white; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--accent); }
+.form-group textarea { resize:vertical; min-height:60px; }
+.modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+
+/* Toast */
+.toast { position:fixed; bottom:24px; right:24px; background:var(--accent); color:white; padding:10px 18px; border-radius:8px; font-size:0.75rem; z-index:200; display:none; box-shadow:0 4px 20px rgba(0,0,0,0.2); }
+.empty-msg td { text-align:center; padding:28px; color:var(--text-faint); font-size:0.75rem; letter-spacing:0.06em; }
+
+@media(max-width:900px) {
+  .main{flex-direction:column;} .sidebar{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px;padding:12px;} .sidebar-section{margin:0;} .sidebar-label{display:none;} .agency-nav-item{padding:6px 10px;} .summary-cards{grid-template-columns:repeat(2,1fr);} .content{padding:16px;}
+  th:nth-child(3),td:nth-child(3){display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">⚑ Regulatory Report Tracker</div>
+  <div>
+    <button class="btn btn-ghost" style="color:white;border-color:rgba(255,255,255,0.3);font-size:0.7rem;" onclick="openAddAgency()">+ Add Agency</button>
+  </div>
+</div>
+
+<div id="banner" class="banner"></div>
+
+<div class="main">
+  <div class="sidebar" id="sidebar"></div>
+
+  <div class="content">
+    <div class="summary-cards">
+      <div class="card overdue"><div class="card-num" id="cnt-overdue">0</div><div class="card-label">Overdue</div></div>
+      <div class="card pending"><div class="card-num" id="cnt-pending">0</div><div class="card-label">Pending</div></div>
+      <div class="card submitted"><div class="card-num" id="cnt-submitted">0</div><div class="card-label">Submitted</div></div>
+      <div class="card total"><div class="card-num" id="cnt-total">0</div><div class="card-label">Total Reports</div></div>
+    </div>
+
+    <div class="controls-bar">
+      <input type="text" id="search" placeholder="🔍  Search reports or agencies..." oninput="renderAll()">
+      <select id="filter-status" onchange="renderAll()">
+        <option value="">All Statuses</option>
+        <option value="Overdue">Overdue</option>
+        <option value="Pending">Pending</option>
+        <option value="Submitted">Submitted</option>
+        <option value="Draft">Draft</option>
+      </select>
+      <select id="filter-agency" onchange="renderAll()"><option value="">All Agencies</option></select>
+    </div>
+
+    <div id="blocks"></div>
+  </div>
+</div>
+
+<!-- Agency Modal -->
+<div class="modal-overlay" id="modal-agency">
+  <div class="modal">
+    <h2 id="modal-agency-title">Add Agency</h2>
+    <div class="form-group"><label>Agency Code</label><input id="m-agency-code" type="text" placeholder="e.g. BSP" maxlength="12" style="text-transform:uppercase"></div>
+    <div class="form-group"><label>Full Name</label><input id="m-agency-name" type="text" placeholder="e.g. Bangko Sentral ng Pilipinas"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-agency')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAgency()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Report Edit Modal -->
+<div class="modal-overlay" id="modal-report">
+  <div class="modal">
+    <h2>Edit Report</h2>
+    <div class="form-group"><label>Report Name</label><input id="m-rname" type="text"></div>
+    <div class="form-group"><label>Abbreviation / Form No.</label><input id="m-rabb" type="text" placeholder="e.g. ASIR"></div>
+    <div class="form-group"><label>Frequency</label>
+      <select id="m-rfreq"><option>Monthly</option><option>Quarterly</option><option>Semi-Annual</option><option>Annual</option><option>As Needed</option></select>
+    </div>
+    <div class="form-group"><label>Deadline</label><input id="m-rdue" type="date"></div>
+    <div class="form-group"><label>Status</label>
+      <select id="m-rstatus"><option>Pending</option><option>Submitted</option><option>Overdue</option><option>Draft</option></select>
+    </div>
+    <div class="form-group"><label>Remarks / Notes</label><textarea id="m-rremarks" placeholder="Filing notes, reference number, etc."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-report')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditReport()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let agencies = [];
+let editKey = null;
+const CYCLE = ['Pending','Draft','Submitted','Overdue'];
+
+function defaultData() {
+  return [
+    {
+      code: 'NPC',
+      name: 'National Privacy Commission',
+      collapsed: false,
+      reports: [
+        {
+          name: 'Annual Security Incident Report',
+          abbrev: 'ASIR',
+          freq: 'Annual',
+          due: '2026-03-31',
+          status: 'Pending',
+          remarks: ''
+        }
+      ]
+    }
+  ];
+}
+
+function load() {
+  try {
+    const d = localStorage.getItem('regtrack_v4');
+    agencies = d ? JSON.parse(d) : defaultData();
+  } catch(e) { agencies = defaultData(); }
+}
+
+function save() { localStorage.setItem('regtrack_v4', JSON.stringify(agencies)); }
+
+const todayDate = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+function daysUntil(due) { if(!due) return null; return Math.round((new Date(due+'T00:00:00') - todayDate())/86400000); }
+function fmtDate(due) { if(!due) return '—'; return new Date(due+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'}); }
+function dueClass(due, status) {
+  if(!due||status==='Submitted') return '';
+  const d = daysUntil(due);
+  if(d<0) return 'overdue'; if(d<=14) return 'soon'; return '';
+}
+function daysLabel(due, status) {
+  if(!due) return null;
+  if(status==='Submitted') return {cls:'submitted',text:'✓ submitted'};
+  const d = daysUntil(due);
+  if(d<0) return {cls:'overdue',text:`${Math.abs(d)} days overdue`};
+  if(d===0) return {cls:'soon',text:'DUE TODAY'};
+  if(d<=14) return {cls:'soon',text:`${d} days left`};
+  return {cls:'ok',text:`${d} days left`};
+}
+function statusIcon(s) { return {Pending:'◷',Submitted:'✓',Overdue:'⚠',Draft:'✎'}[s]||'·'; }
+
+function nextDeadline() {
+  let best = null;
+  agencies.forEach(a => a.reports.forEach(r => {
+    if(!r.due||r.status==='Submitted') return;
+    const d = daysUntil(r.due);
+    if(best===null||d<best.days) best={days:d,r,a};
+  }));
+  return best;
+}
+
+function renderAll() {
+  renderSidebar(); renderBanner(); renderCards(); renderBlocks();
+}
+
+function renderSidebar() {
+  const el = document.getElementById('sidebar');
+  let html = '<div class="sidebar-section"><div class="sidebar-label">Agencies</div>';
+  agencies.forEach((a,i) => {
+    const over = a.reports.filter(r=>r.status==='Overdue').length;
+    const pend = a.reports.filter(r=>r.status==='Pending').length;
+    const cnt = over||pend;
+    html += `<div class="agency-nav-item" onclick="scrollTo_agency(${i})">
+      <span>${a.code}</span>
+      ${cnt?`<span class="nav-badge ${over?'nav-overdue':''}">${cnt}</span>`:''}
+    </div>`;
+  });
+  html += '<button class="btn-add-agency-sidebar" onclick="openAddAgency()">+ Add Agency</button></div>';
+  el.innerHTML = html;
+
+  const sel = document.getElementById('filter-agency');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Agencies</option>';
+  agencies.forEach(a => sel.innerHTML += `<option value="${a.code}" ${cur===a.code?'selected':''}>${a.code} — ${a.name}</option>`);
+}
+
+function renderBanner() {
+  const b = nextDeadline();
+  const el = document.getElementById('banner');
+  if(!b){el.style.display='none';return;}
+  el.style.display='flex';
+  const d = b.days;
+  const urg = d<0?`OVERDUE by ${Math.abs(d)} days`:d===0?'DUE TODAY':`${d} days away`;
+  el.innerHTML = `<span class="pulse"></span><strong>NEXT DEADLINE:</strong>&nbsp;[${b.a.code}] ${b.r.name}${b.r.abbrev?' ('+b.r.abbrev+')':''} — ${fmtDate(b.r.due)}&nbsp;·&nbsp;${urg}`;
+}
+
+function renderCards() {
+  let ov=0,pe=0,su=0,tot=0;
+  agencies.forEach(a=>a.reports.forEach(r=>{
+    tot++;
+    if(r.status==='Overdue') ov++;
+    if(r.status==='Pending') pe++;
+    if(r.status==='Submitted') su++;
+  }));
+  document.getElementById('cnt-overdue').textContent=ov;
+  document.getElementById('cnt-pending').textContent=pe;
+  document.getElementById('cnt-submitted').textContent=su;
+  document.getElementById('cnt-total').textContent=tot;
+}
+
+function renderBlocks() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const fs = document.getElementById('filter-status').value;
+  const fa = document.getElementById('filter-agency').value;
+  const container = document.getElementById('blocks');
+  let html = '';
+
+  agencies.forEach((a,aIdx) => {
+    if(fa&&a.code!==fa) return;
+    const codeMatch = a.code.toLowerCase().includes(search)||a.name.toLowerCase().includes(search);
+    const filtered = a.reports.filter(r=>{
+      const nm = codeMatch||r.name.toLowerCase().includes(search)||(r.abbrev||'').toLowerCase().includes(search);
+      return nm&&(!fs||r.status===fs);
+    });
+    if(!codeMatch&&filtered.length===0) return;
+
+    const c={Overdue:0,Pending:0,Submitted:0,Draft:0};
+    a.reports.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+    const pills=[
+      c.Overdue?`<span class="mini-pill pill-overdue">⚠ ${c.Overdue} overdue</span>`:'',
+      c.Pending?`<span class="mini-pill pill-pending">◷ ${c.Pending} pending</span>`:'',
+      c.Submitted?`<span class="mini-pill pill-submitted">✓ ${c.Submitted} submitted</span>`:'',
+      c.Draft?`<span class="mini-pill pill-draft">✎ ${c.Draft} draft</span>`:'',
+    ].join('');
+
+    html += `
+    <div class="agency-block ${a.collapsed?'collapsed':''}" id="ab-${aIdx}">
+      <div class="agency-block-header" onclick="toggleBlock(${aIdx})">
+        <div class="agency-title-row">
+          <span class="agency-chip">${a.code}</span>
+          <span class="agency-fullname">${a.name}</span>
+        </div>
+        <div class="agency-header-right">
+          <div class="mini-pills">${pills}</div>
+          <button class="act-btn del" title="Remove Agency" onclick="event.stopPropagation();deleteAgency(${aIdx})">✕</button>
+          <button class="toggle-btn">▼</button>
+        </div>
+      </div>
+      <div class="agency-table-wrap"><table>
+        <thead><tr>
+          <th style="width:30%">Report Name</th>
+          <th>Form / Abbrev.</th>
+          <th>Frequency</th>
+          <th>Deadline</th>
+          <th>Status</th>
+          <th>Remarks</th>
+          <th></th>
+        </tr></thead>
+        <tbody>`;
+
+    const list = (search||fs) ? filtered : a.reports;
+    if(list.length===0){
+      html+=`<tr class="empty-msg"><td colspan="7">No reports match filter</td></tr>`;
+    } else {
+      list.forEach(r=>{
+        const rIdx=a.reports.indexOf(r);
+        const dc=dueClass(r.due,r.status);
+        const dl=daysLabel(r.due,r.status);
+        html+=`<tr>
+          <td class="report-name-cell"><strong>${r.name}</strong></td>
+          <td><span style="color:var(--text-dim);font-size:0.72rem;">${r.abbrev||'—'}</span></td>
+          <td><span style="color:var(--text-dim);font-size:0.72rem;">${r.freq}</span></td>
+          <td class="deadline-cell">
+            <div class="deadline-date ${dc}">${fmtDate(r.due)}</div>
+            ${dl?`<div class="deadline-days ${dl.cls}">${dl.text}</div>`:''}
+          </td>
+          <td><button class="status-btn s-${r.status}" onclick="cycleStatus(${aIdx},${rIdx})" title="Click to change status">${statusIcon(r.status)} ${r.status}</button></td>
+          <td style="font-size:0.7rem;color:var(--text-dim);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.remarks||'—'}</td>
+          <td style="white-space:nowrap;">
+            <button class="act-btn" title="Edit" onclick="openEditReport(${aIdx},${rIdx})">✎</button>
+            <button class="act-btn del" title="Delete" onclick="deleteReport(${aIdx},${rIdx})">✕</button>
+          </td>
+        </tr>`;
+      });
+    }
+
+    html+=`
+        <tr class="add-row"><td colspan="7"><div class="add-form">
+          <input class="f-name" type="text" placeholder="Report name..." id="nr-name-${aIdx}">
+          <input class="f-abbrev" type="text" placeholder="Abbrev / Form No." id="nr-abb-${aIdx}">
+          <select class="f-freq" id="nr-freq-${aIdx}">
+            <option>Monthly</option><option>Quarterly</option><option>Semi-Annual</option><option>Annual</option><option>As Needed</option>
+          </select>
+          <input class="f-date" type="date" id="nr-due-${aIdx}">
+          <button class="btn btn-primary" onclick="addReport(${aIdx})">+ Add</button>
+        </div></td></tr>
+      </tbody></table></div>
+    </div>`;
+  });
+
+  if(!html) html=`<div style="text-align:center;padding:60px;color:var(--text-dim);font-size:0.8rem;">No agencies found.<br><br><button class="btn btn-primary" onclick="openAddAgency()">Add Agency</button></div>`;
+  container.innerHTML=html;
+}
+
+function toggleBlock(i){agencies[i].collapsed=!agencies[i].collapsed;save();renderAll();}
+function scrollTo_agency(i){
+  if(agencies[i].collapsed){agencies[i].collapsed=false;save();renderAll();}
+  setTimeout(()=>{const el=document.getElementById(`ab-${i}`);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},50);
+}
+function cycleStatus(aIdx,rIdx){
+  const r=agencies[aIdx].reports[rIdx];
+  r.status=CYCLE[(CYCLE.indexOf(r.status)+1)%CYCLE.length];
+  save();renderAll();showToast(`Status → ${r.status}`);
+}
+function addReport(aIdx){
+  const name=document.getElementById(`nr-name-${aIdx}`).value.trim();
+  if(!name) return document.getElementById(`nr-name-${aIdx}`).focus();
+  agencies[aIdx].reports.push({
+    name,
+    abbrev:document.getElementById(`nr-abb-${aIdx}`).value.trim(),
+    freq:document.getElementById(`nr-freq-${aIdx}`).value,
+    due:document.getElementById(`nr-due-${aIdx}`).value,
+    status:'Pending',
+    remarks:''
+  });
+  save();renderAll();showToast('Report added!');
+}
+function deleteReport(aIdx,rIdx){
+  if(!confirm(`Delete "${agencies[aIdx].reports[rIdx].name}"?`)) return;
+  agencies[aIdx].reports.splice(rIdx,1);save();renderAll();showToast('Deleted.');
+}
+function deleteAgency(aIdx){
+  if(!confirm(`Remove ${agencies[aIdx].code}?`)) return;
+  agencies.splice(aIdx,1);save();renderAll();showToast('Agency removed.');
+}
+function openAddAgency(){
+  document.getElementById('modal-agency-title').textContent='Add New Agency';
+  document.getElementById('m-agency-code').value='';
+  document.getElementById('m-agency-name').value='';
+  document.getElementById('modal-agency').classList.add('open');
+  setTimeout(()=>document.getElementById('m-agency-code').focus(),80);
+}
+function saveAgency(){
+  const code=document.getElementById('m-agency-code').value.trim().toUpperCase();
+  if(!code) return document.getElementById('m-agency-code').focus();
+  agencies.push({code,name:document.getElementById('m-agency-name').value.trim()||code,collapsed:false,reports:[]});
+  save();closeModal('modal-agency');renderAll();showToast(`${code} added!`);
+}
+function openEditReport(aIdx,rIdx){
+  editKey={aIdx,rIdx};
+  const r=agencies[aIdx].reports[rIdx];
+  document.getElementById('m-rname').value=r.name;
+  document.getElementById('m-rabb').value=r.abbrev||'';
+  document.getElementById('m-rfreq').value=r.freq;
+  document.getElementById('m-rdue').value=r.due;
+  document.getElementById('m-rstatus').value=r.status;
+  document.getElementById('m-rremarks').value=r.remarks||'';
+  document.getElementById('modal-report').classList.add('open');
+}
+function saveEditReport(){
+  if(!editKey) return;
+  const {aIdx,rIdx}=editKey;
+  agencies[aIdx].reports[rIdx]={
+    name:document.getElementById('m-rname').value.trim(),
+    abbrev:document.getElementById('m-rabb').value.trim(),
+    freq:document.getElementById('m-rfreq').value,
+    due:document.getElementById('m-rdue').value,
+    status:document.getElementById('m-rstatus').value,
+    remarks:document.getElementById('m-rremarks').value.trim(),
+  };
+  save();closeModal('modal-report');renderAll();showToast('Report updated!');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+let tTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.display='block';
+  clearTimeout(tTimer); tTimer=setTimeout(()=>t.style.display='none',2500);
+}
+
+load();
+renderAll();
+</script>
+</body>
+</html>
